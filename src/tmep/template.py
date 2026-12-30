@@ -76,7 +76,7 @@ def ex_rvalue(name: str) -> ast.Name:
 
 
 def ex_literal(
-    val: float | bool | str | ast.Call | ast.List | ast.Name | None,
+    val: bool | str | bytes | complex | types.EllipsisType | None,
 ) -> ast.Constant:
     """An int, float, long, bool, string, or None literal with the given
     value.
@@ -88,7 +88,17 @@ def ex_literal(
 
 def ex_call(
     func: str | ast.Attribute | ast.Name,
-    args: list[ast.Call | ast.List | ast.Name | Any],
+    args: list[
+        ast.expr
+        | float
+        | bool
+        | str
+        | bytes
+        | int
+        | complex
+        | types.EllipsisType
+        | None
+    ],
 ) -> ast.Call:
     """A function-call expression with only positional parameters. The
     function may be an expression or the name of a function. Each
@@ -97,17 +107,19 @@ def ex_call(
     if isinstance(func, str):
         func = ex_rvalue(func)
 
-    args = list(args)
-    for i in range(len(args)):
-        if not isinstance(args[i], ast.expr):
-            args[i] = ex_literal(args[i])
+    expressions: list[ast.expr] = []
+    for arg in args:
+        if isinstance(arg, ast.expr):
+            expressions.append(arg)
+        else:
+            expressions.append(ex_literal(arg))
 
-    return ast.Call(func, args, [])
+    return ast.Call(func, expressions, [])
 
 
 def compile_func(
     arg_names: list[str],
-    statements: list[ast.Return],
+    statements: list[ast.stmt],
     name: str = "_the_func",
     debug: bool = False,
 ) -> Callable[..., Any]:
@@ -115,15 +127,15 @@ def compile_func(
     the resulting Python function. If `debug`, then print out the
     bytecode of the compiled function.
     """
-    args_fields = {
-        "args": [ast.arg(arg=n, annotation=None) for n in arg_names],
-        "kwonlyargs": [],
-        "kw_defaults": [],
-        "defaults": [ex_literal(None) for _ in arg_names],
-    }
-    if "posonlyargs" in ast.arguments._fields:  # Added in Python 3.8.
-        args_fields["posonlyargs"] = []
-    args = ast.arguments(**args_fields)
+    args = ast.arguments(
+        posonlyargs=[],
+        args=[ast.arg(arg=n, annotation=None) for n in arg_names],
+        vararg=None,
+        kwonlyargs=[],
+        kw_defaults=[],
+        kwarg=None,
+        defaults=[ex_literal(None) for _ in arg_names],
+    )
 
     func_def = ast.FunctionDef(
         name=name,
@@ -345,7 +357,7 @@ class Parser:
         """
         # Append comma (ARG_SEP) to the list of special characters only when
         # parsing function arguments.
-        extra_special_chars = ()
+        extra_special_chars: tuple[str, ...] = ()
         special_char_re = self.special_char_re
         if self.in_argument:
             extra_special_chars = (ARG_SEP,)
@@ -573,10 +585,14 @@ class Template:
         self.compiled = self.translate()
 
     def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Template):
+            return NotImplemented
         return self.original == other.original
 
     def interpret(
-        self, values: Values = None, functions: FunctionCollection = None
+        self,
+        values: Values | None = None,
+        functions: FunctionCollection | None = None,
     ) -> str:
         """Like `substitute`, but forces the interpreter (rather than
         the compiled version) to be used. The interpreter includes
@@ -590,7 +606,9 @@ class Template:
         return self.expr.evaluate(Environment(values, functions))
 
     def substitute(
-        self, values: Values = None, functions: FunctionCollection = None
+        self,
+        values: Values | None = None,
+        functions: FunctionCollection | None = None,
     ) -> str:
         """Evaluate the template given the values and functions."""
         if functions is None:
@@ -621,7 +639,8 @@ class Template:
         )
 
         def wrapper_func(
-            values: Values = None, functions: FunctionCollection = None
+            values: Values | None = None,
+            functions: FunctionCollection | None = None,
         ) -> str:
             if functions is None:
                 functions = {}

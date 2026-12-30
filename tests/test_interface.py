@@ -52,4 +52,4 @@ class TestDefinitionParse:
 
 class TestDoc:
     def test_import(self) -> None:
-        assert tmep.doc.FnDocCollection
+        assert tmep.doc.FnDocCollection.__name__ == "FnDocCollection"
