@@ -18,7 +18,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Generator
+from collections.abc import Generator
+from typing import Any
 
 from tmep import template as functemplate
 from tmep.template import Call, Expression, Symbol
@@ -58,25 +59,17 @@ class TestParse:
 
     def _assert_symbol(self, obj: str | Symbol | Call, ident: str) -> None:
         """Assert that an object is a Symbol with the given identifier."""
-        assert isinstance(obj, functemplate.Symbol), "not a Symbol: %s" % repr(obj)
-        assert obj.ident == ident, "wrong identifier: %s vs. %s" % (
-            repr(obj.ident),
-            repr(ident),
-        )
+        assert isinstance(obj, functemplate.Symbol), f"not a Symbol: {obj!r}"
+        assert obj.ident == ident, f"wrong identifier: {obj.ident!r} vs. {ident!r}"
 
     def _assert_call(self, obj: str | Symbol | Call, ident: str, numargs: int) -> None:
         """Assert that an object is a Call with the given identifier and
         argument count.
         """
-        assert isinstance(obj, functemplate.Call), "not a Call: %s" % repr(obj)
-        assert obj.ident == ident, "wrong identifier: %s vs. %s" % (
-            repr(obj.ident),
-            repr(ident),
-        )
-        assert len(obj.args) == numargs, "wrong argument count in %s: %i vs. %i" % (
-            repr(obj.ident),
-            len(obj.args),
-            numargs,
+        assert isinstance(obj, functemplate.Call), f"not a Call: {obj!r}"
+        assert obj.ident == ident, f"wrong identifier: {obj.ident!r} vs. {ident!r}"
+        assert len(obj.args) == numargs, (
+            f"wrong argument count in {obj.ident!r}: {len(obj.args)} vs. {numargs}"
         )
 
     def test_plain_text(self) -> None:

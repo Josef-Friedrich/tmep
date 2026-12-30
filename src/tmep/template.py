@@ -34,9 +34,9 @@ import ast
 import dis
 import functools
 import re
-import sys
 import types
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .types import FunctionCollection, Values
 
@@ -76,7 +76,7 @@ def ex_rvalue(name: str) -> ast.Name:
 
 
 def ex_literal(
-    val: int | float | bool | str | ast.Call | ast.List | ast.Name | None,
+    val: float | bool | str | ast.Call | ast.List | ast.Name | None,
 ) -> ast.Constant:
     """An int, float, long, bool, string, or None literal with the given
     value.
@@ -134,10 +134,7 @@ def compile_func(
 
     # The ast.Module signature changed in 3.8 to accept a list of types to
     # ignore.
-    if sys.version_info >= (3, 8):
-        mod = ast.Module([func_def], [])
-    else:
-        mod = ast.Module([func_def])
+    mod = ast.Module([func_def], [])
 
     ast.fix_missing_locations(mod)
 
@@ -151,7 +148,7 @@ def compile_func(
                 dis.dis(const)
 
     the_locals: dict[str, Callable[..., Any]] = {}
-    exec(prog, {}, the_locals)
+    exec(prog, {}, the_locals)  # noqa: S102
     return the_locals[name]
 
 
@@ -169,7 +166,7 @@ class Symbol:
         self.original = original
 
     def __repr__(self) -> str:
-        return "Symbol(%s)" % repr(self.ident)
+        return f"Symbol({self.ident!r})"
 
     def evaluate(self, env: Environment):
         """Evaluate the symbol in the environment, returning a Unicode
@@ -202,9 +199,7 @@ class Call:
         self.original = original
 
     def __repr__(self) -> str:
-        return "Call({}, {}, {})".format(
-            repr(self.ident), repr(self.args), repr(self.original)
-        )
+        return f"Call({self.ident!r}, {self.args!r}, {self.original!r})"
 
     def evaluate(self, env: Environment) -> str:
         """Evaluate the function call in the environment, returning a
@@ -214,10 +209,10 @@ class Call:
             arg_vals = [expr.evaluate(env) for expr in self.args]
             try:
                 out = env.functions[self.ident](*arg_vals)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 # Function raised exception! Maybe inlining the name of
                 # the exception will help debug.
-                return "<%s>" % str(exc)
+                return f"<{exc!s}>"
             return str(out)
         else:
             return self.original
@@ -265,7 +260,7 @@ class Expression:
         self.parts = parts
 
     def __repr__(self):
-        return "Expression(%s)" % (repr(self.parts))
+        return f"Expression({self.parts!r})"
 
     def evaluate(self, env: Environment) -> str:
         """Evaluate the entire expression in the environment, returning
@@ -337,7 +332,7 @@ class Parser:
     # Common parsing resources.
     special_chars = (SYMBOL_DELIM, FUNC_DELIM, GROUP_OPEN, GROUP_CLOSE, ESCAPE_CHAR)
     special_char_re = re.compile(
-        r"[%s]|\Z" % "".join(re.escape(c) for c in special_chars)
+        r"[{}]|\Z".format("".join(re.escape(c) for c in special_chars))
     )
     escapable_chars = (SYMBOL_DELIM, FUNC_DELIM, GROUP_CLOSE, ARG_SEP)
     terminator_chars = (GROUP_CLOSE,)
@@ -355,9 +350,10 @@ class Parser:
         if self.in_argument:
             extra_special_chars = (ARG_SEP,)
             special_char_re = re.compile(
-                r"[%s]|\Z"
-                % "".join(
-                    re.escape(c) for c in self.special_chars + extra_special_chars
+                r"[{}]|\Z".format(
+                    "".join(
+                        re.escape(c) for c in self.special_chars + extra_special_chars
+                    )
                 )
             )
 
@@ -576,24 +572,35 @@ class Template:
         self.original = template
         self.compiled = self.translate()
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         return self.original == other.original
 
-    def interpret(self, values: Values = {}, functions: FunctionCollection = {}) -> str:
+    def interpret(
+        self, values: Values = None, functions: FunctionCollection = None
+    ) -> str:
         """Like `substitute`, but forces the interpreter (rather than
         the compiled version) to be used. The interpreter includes
         exception-handling code for missing variables and buggy template
         functions but is much slower.
         """
+        if functions is None:
+            functions = {}
+        if values is None:
+            values = {}
         return self.expr.evaluate(Environment(values, functions))
 
     def substitute(
-        self, values: Values = {}, functions: FunctionCollection = {}
+        self, values: Values = None, functions: FunctionCollection = None
     ) -> str:
         """Evaluate the template given the values and functions."""
+        if functions is None:
+            functions = {}
+        if values is None:
+            values = {}
         try:
             res = self.compiled(values, functions)
-        except Exception:  # Handle any exceptions thrown by compiled version.
+        except Exception:  # noqa: BLE001
+            # Handle any exceptions thrown by compiled version.
             res = self.interpret(values, functions)
 
         return res
@@ -614,8 +621,12 @@ class Template:
         )
 
         def wrapper_func(
-            values: Values = {}, functions: FunctionCollection = {}
+            values: Values = None, functions: FunctionCollection = None
         ) -> str:
+            if functions is None:
+                functions = {}
+            if values is None:
+                values = {}
             args = {}
             for varname in varnames:
                 args[VARIABLE_PREFIX + varname] = values[varname]

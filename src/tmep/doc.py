@@ -6,7 +6,7 @@ import argparse
 import re
 import textwrap
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal
 
 from tmep.functions import DefaultTemplateFunctions
 
@@ -33,9 +33,9 @@ def _wrap(text: str, width: int = 78, indent: int = 4) -> str:
 
 class FnDoc:
     name: str
-    synopsis: Optional[str]
-    example: Optional[str]
-    description: Optional[str]
+    synopsis: str | None
+    example: str | None
+    description: str | None
 
     def __init__(self, name: str):
         self.name = name
@@ -46,7 +46,7 @@ class FnDoc:
             self.example = self.__extract_value(doc, "example")
             self.description = self.__extract_value(doc, "description")
 
-    def __extract_value(self, string: str, key: str) -> Optional[str]:
+    def __extract_value(self, string: str, key: str) -> str | None:
         """Extract strings from the docstrings
 
         .. code-block:: text
@@ -85,7 +85,7 @@ class FnDocCollection:
     def __init__(self) -> None:
         self.fn_docs = []
         self.fn_names = []
-        for name, _ in fns.items():
+        for name in fns:
             self.fn_names.append(name)
             self.fn_docs.append(FnDoc(name=name))
         self.fn_names.sort()

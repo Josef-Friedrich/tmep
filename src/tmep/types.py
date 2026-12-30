@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, Union
+from collections.abc import Callable
+from typing import Any
 
-Values = Dict[str, Any]
+Values = dict[str, Any]
 
-FunctionCollection = Dict[str, Callable[..., Union[str, int]]]
+FunctionCollection = dict[str, Callable[..., str | int]]

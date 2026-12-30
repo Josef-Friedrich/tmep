@@ -20,8 +20,6 @@ from __future__ import annotations
 import re
 import textwrap
 import time
-import typing
-from typing import Optional
 
 from unidecode import unidecode
 
@@ -44,11 +42,11 @@ class DefaultTemplateFunctions:
 
     prefix = "fn_"
 
-    values: Optional[Values]
+    values: Values | None
 
-    func_names: typing.List[str]
+    func_names: list[str]
 
-    def __init__(self, values: Optional[Values] = None):
+    def __init__(self, values: Values | None = None):
         """Parametrize the functions."""
         self.values = values
 
@@ -159,7 +157,7 @@ class DefaultTemplateFunctions:
         * example: ``x%if{false,foo}`` → ``x``
 
         """
-        c: typing.Union[str, int]
+        c: str | int
         c = condition
         try:
             int_condition = _int_arg(condition)
@@ -272,11 +270,8 @@ class DefaultTemplateFunctions:
         if not text:
             return "_"
 
-        try:
-            int(text)
+        if text.isdigit():
             text = "0"
-        except Exception:
-            pass
 
         return text
 
